@@ -1,0 +1,40 @@
+# docker-compose.yml — runs PostgreSQL + the API together.
+# Start:  docker compose up --build -d
+# Stop:   docker compose down        (data is kept in the "pgdata" volume)
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: fixpulse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-fixpulse_db}
+    ports:
+      - "5433:5432"          # host 5433 → container 5432 (avoids clashing with a local Postgres)
+    volumes:
+      - pgdata:/var/lib/postgresql   # Postgres 18+ images use this path (not .../data)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-fixpulse_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: fixpulse-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      # Inside the Docker network the database host is the SERVICE NAME "db", port 5432.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-fixpulse_db}?schema=public
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

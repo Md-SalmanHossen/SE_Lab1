@@ -1,0 +1,10 @@
+// src/middlewares/notFound.ts
+// Runs when no route matched the request.
+import type { Request, Response } from "express";
+
+export function notFound(req: Request, res: Response) {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+}
